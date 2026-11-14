@@ -168,7 +168,10 @@ button{font-family:inherit;font-size:14px;cursor:pointer;}
    ACCOUNT / SHEET BAR
    ============================================================ */
 .account-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
-.account-controls select{min-width:200px;flex:0 1 260px;}
+.account-controls #accountSelect{min-width:200px;flex:0 1 260px;}
+.currency-ctl{display:flex;align-items:center;gap:8px;margin-left:auto;}
+.currency-ctl label{margin:0;}
+.currency-ctl select{width:auto;min-width:180px;}
 
 /* ============================================================
    FORM
@@ -315,7 +318,9 @@ tbody tr.is-selected{background:var(--edit-tint);}
   .entry-grid,.filters{grid-template-columns:1fr;}
   .form-actions{align-self:auto;}
   .form-actions .btn{flex:1;}
-  .account-controls select{flex:1 1 100%;}
+  .account-controls #accountSelect{flex:1 1 100%;}
+  .currency-ctl{margin-left:0;flex:1 1 100%;}
+  .currency-ctl select{flex:1;}
 
   .bulk-bar{flex-wrap:wrap;}
   .bulk-bar .btn{margin-left:0;}
@@ -384,6 +389,10 @@ tbody tr.is-selected{background:var(--edit-tint);}
       <button class="btn btn-sm" id="btnNewAccount" type="button">+ New sheet</button>
       <button class="btn btn-sm" id="btnRenameAccount" type="button">Rename</button>
       <button class="btn btn-sm btn-danger" id="btnDeleteAccount" type="button">Delete sheet</button>
+      <span class="currency-ctl">
+        <label for="currencySelect">Currency</label>
+        <select id="currencySelect" aria-label="Sheet currency"></select>
+      </span>
     </div>
   </section>
 
@@ -424,7 +433,7 @@ tbody tr.is-selected{background:var(--edit-tint);}
           <div class="err" id="eParticulars"></div>
         </div>
         <div class="field">
-          <label for="fAmount">Amount</label>
+          <label for="fAmount" id="lblAmount">Amount</label>
           <input type="number" id="fAmount" step="0.01" min="0" placeholder="0.00" inputmode="decimal">
           <div class="err" id="eAmount"></div>
         </div>
@@ -503,7 +512,15 @@ tbody tr.is-selected{background:var(--edit-tint);}
    CONFIG
    ============================================================ */
 const CONFIG = {
-  CURRENCY: "QAR",
+  DEFAULT_CURRENCY: "QAR",
+  // 2-decimal currencies only (the app rounds to 2 places). `locale` controls digit grouping.
+  CURRENCIES: [
+    { code:"QAR", name:"Qatari Riyal",       locale:"en-US" },
+    { code:"INR", name:"Indian Rupee",       locale:"en-IN" },
+    { code:"USD", name:"US Dollar",          locale:"en-US" },
+    { code:"AED", name:"UAE Dirham",         locale:"en-US" },
+    { code:"SAR", name:"Saudi Riyal",        locale:"en-US" },
+  ],
   ACCOUNTS_KEY: "txnLog.accounts.v1",
   ACTIVE_ACCOUNT_KEY: "txnLog.activeAccount.v1",
   RECORDS_PREFIX: "txnLog.records.v1.",
@@ -516,7 +533,7 @@ const CONFIG = {
 /* ============================================================
    STATE
    ============================================================ */
-let accounts = [];         // [{id, name}]
+let accounts = [];         // [{id, name, currency}]
 let activeAccountId = null;
 let records = [];          // entries of the ACTIVE account: [{id, date, particulars, amount}] amount is SIGNED
 let editingId = null;
@@ -543,15 +560,30 @@ function newId(){
 
 function round2(n){ return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
 
+function currencyMeta(code){
+  return CONFIG.CURRENCIES.find(c => c.code === code) || null;
+}
+
+function isValidCurrency(code){
+  return typeof code === "string" && !!currencyMeta(code);
+}
+
+/** Currency of the ACTIVE sheet; falls back to the default. */
+function activeCurrency(){
+  const acc = activeAccount();
+  return (acc && isValidCurrency(acc.currency)) ? acc.currency : CONFIG.DEFAULT_CURRENCY;
+}
+
 function formatNumber(n){
-  return Math.abs(round2(n)).toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
+  const meta = currencyMeta(activeCurrency());
+  return Math.abs(round2(n)).toLocaleString(meta ? meta.locale : "en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
 }
 
 function formatCurrency(n, opts){
   const showSign = !opts || opts.sign !== false;
   const v = round2(n);
   const sign = v < 0 ? "-" : (showSign ? "+" : "");
-  return sign + CONFIG.CURRENCY + " " + formatNumber(v);
+  return sign + activeCurrency() + " " + formatNumber(v);
 }
 
 function formatDate(iso){
@@ -680,9 +712,18 @@ function loadAccounts(){
     const parsed = raw ? JSON.parse(raw) : null;
     if (Array.isArray(parsed) && parsed.length > 0 && parsed.every(isValidAccount)) return parsed;
   } catch (err) { /* fall through to default */ }
-  const def = [{ id: newId(), name: "Main" }];
+  const def = [{ id: newId(), name: "Main", currency: CONFIG.DEFAULT_CURRENCY }];
   writeKey(CONFIG.ACCOUNTS_KEY, JSON.stringify(def));
   return def;
+}
+
+/** Sheets saved before currency support have no `currency` — they were all QAR. */
+function migrateAccounts(list){
+  let changed = false;
+  list.forEach(a => {
+    if (!isValidCurrency(a.currency)){ a.currency = CONFIG.DEFAULT_CURRENCY; changed = true; }
+  });
+  return changed;
 }
 
 function saveAccounts(){
@@ -871,6 +912,32 @@ function renderAccountSelect(){
     '</option>'
   ).join("");
   $("btnDeleteAccount").disabled = accounts.length <= 1;
+  renderCurrencySelect();
+}
+
+function renderCurrencySelect(){
+  const cur = activeCurrency();
+  $("currencySelect").innerHTML = CONFIG.CURRENCIES.map(c =>
+    '<option value="' + escapeHtml(c.code) + '"' + (c.code === cur ? " selected" : "") + '>' +
+      escapeHtml(c.code + " – " + c.name) +
+    '</option>'
+  ).join("");
+  $("lblAmount").textContent = "Amount (" + cur + ")";
+}
+
+function changeCurrency(code){
+  const acc = activeAccount();
+  if (!acc || !isValidCurrency(code) || code === activeCurrency()){ renderCurrencySelect(); return; }
+  if (records.length > 0){
+    const msg = "Change \"" + acc.name + "\" from " + activeCurrency() + " to " + code + "?\n\n" +
+      "Existing amounts are NOT converted — they keep the same numbers and are simply shown as " + code + ".";
+    if (!confirm(msg)){ renderCurrencySelect(); return; }
+  }
+  acc.currency = code;
+  saveAccounts();
+  renderCurrencySelect();
+  render();
+  toast("Currency set to " + code + ".");
 }
 
 function setType(type){
@@ -951,7 +1018,7 @@ function createAccount(){
     toast("A sheet named \"" + trimmed + "\" already exists.");
     return;
   }
-  const acc = { id: newId(), name: trimmed };
+  const acc = { id: newId(), name: trimmed, currency: activeCurrency() };  // inherit current sheet's currency
   accounts.push(acc);
   saveAccounts();
   setActiveAccount(acc.id);
@@ -1125,7 +1192,8 @@ function csvCell(v){
 function exportCsv(){
   if (records.length === 0){ toast("Nothing to export yet."); return; }
   const rows = computeBalances(records);
-  const lines = [["SNO","Date","Particulars","Amount","Balance"].join(",")];
+  const cur = activeCurrency();
+  const lines = [["SNO","Date","Particulars","Amount (" + cur + ")","Balance (" + cur + ")"].join(",")];
   rows.forEach(r => {
     lines.push([r.sno, r.date, csvCell(r.particulars), r.amount.toFixed(2), r.balance.toFixed(2)].join(","));
   });
@@ -1324,6 +1392,7 @@ function init(){
   applyOrder(readKey(CONFIG.ORDER_KEY) === "asc" ? "asc" : "desc");
 
   accounts = loadAccounts();
+  if (migrateAccounts(accounts)) saveAccounts();
   activeAccountId = loadActiveAccountId();
   records = loadRecordsForActiveAccount();
   resetForm();
@@ -1346,6 +1415,7 @@ function init(){
   $("btnNewAccount").addEventListener("click", createAccount);
   $("btnRenameAccount").addEventListener("click", renameAccount);
   $("btnDeleteAccount").addEventListener("click", deleteAccount);
+  $("currencySelect").addEventListener("change", (e) => changeCurrency(e.target.value));
 
   $("chkSelectAll").addEventListener("change", (e) => toggleSelectAll(e.target.checked));
   $("btnDeleteSelected").addEventListener("click", deleteSelected);
