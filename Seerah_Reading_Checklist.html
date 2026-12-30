@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seerah Reading Checklist</title>
+<meta name="claude:search" content="Seerah reading tracker: set total pages, current page and a target date, log pages read each day, see the recalculated daily target, create a progress update and back up to JSON.">
+<style>
+:root{--bg:#0b2326;--card:#12343a;--line:#23505a;--text:#eef6f4;--mut:#9dbdb9;--gold:#d9ae4a;--on:#1a1405;color-scheme:dark}
+:root[data-theme=light]{--bg:#f4f8f7;--card:#fff;--line:#cfe0dd;--text:#10282b;--mut:#4d6b68;--gold:#8a6410;--on:#fff;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:14px}h1{font-size:1.25rem;color:var(--gold);margin:0;flex:1}
+button,input,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;max-width:100%}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--gold);color:var(--on);border-color:var(--gold);font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
+.mut{color:var(--mut);font-size:.88rem}.big{font-size:1.4rem;font-weight:700}
+progress{width:100%;height:10px;accent-color:var(--gold)}
+label.field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:130px;font-size:.88rem;color:var(--mut)}
+label.field input{color:var(--text)}
+textarea{width:100%;height:150px}
+#msg{position:sticky;top:0;z-index:2;border-color:var(--gold)}
+summary{cursor:pointer}
+#list summary{padding:12px;border-bottom:1px solid var(--line);font-weight:600}
+.day{display:flex;gap:12px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.day input{width:22px;height:22px;accent-color:var(--gold);flex:none}
+.day b{margin-left:auto;white-space:nowrap;text-align:right}.day.now{border-left:4px solid var(--gold)}.day.missed{color:var(--mut)}
+#q{flex:1;min-width:140px}
+.entry{display:flex;gap:8px;align-items:center;margin:6px 0}.entry span{flex:1}
+</style>
+</head>
+<body>
+<main>
+<div class="row"><h1>Seerah Reading Checklist</h1><button id="theme">Light / Dark</button></div>
+<div class="card" id="msg" role="status" hidden></div>
+
+<div class="card">
+  <div class="mut" id="tLabel">Loading…</div>
+  <div class="big" id="tPages"></div>
+  <div class="mut" id="tNote"></div>
+  <form id="logForm" class="row" novalidate>
+    <label class="field">Date<input type="date" id="logDate"></label>
+    <label class="field">Pages read<input type="number" id="logPages" min="1" step="1" inputmode="numeric"></label>
+    <button class="main" id="logSave">Add reading</button>
+    <button type="button" id="logCancel" hidden>Cancel</button>
+  </form>
+  <button class="main" id="newRound" hidden>Start the next reading round</button>
+</div>
+
+<div class="card" id="stats"></div>
+
+<details class="card" id="settings"><summary><strong>Settings and target</strong></summary>
+  <form id="setForm" novalidate>
+    <div class="row">
+      <label class="field">Total pages<input type="number" id="sTotal" min="1" max="10000" step="1"></label>
+      <label class="field">Last page completed<input type="number" id="sPage" min="0" step="1"></label>
+      <label class="field">Target date<input type="date" id="sTarget"></label>
+    </div>
+    <button class="main">Save settings</button>
+  </form>
+</details>
+
+<div class="card">
+  <div class="row"><strong style="flex:1">Progress update</strong><button class="main" id="makeUpdate">Create Update</button></div>
+  <textarea id="update" aria-label="Progress update" readonly hidden></textarea>
+  <button id="copy" hidden>Copy update</button>
+</div>
+
+<div class="row"><input id="q" placeholder="Search page number or date"><button id="hide">Hide done</button></div>
+<div class="row"><button id="expand">Expand all</button><button id="collapse">Collapse all</button></div>
+<div class="card" id="list" style="padding:0;overflow:hidden"></div>
+
+<details class="card"><summary><strong>Reading entries</strong> <span class="mut" id="count"></span></summary><div id="entries"></div></details>
+
+<details class="card"><summary><strong>Backup and restore</strong></summary>
+  <div class="mut">Data is saved in this browser only and is not encrypted. Clearing browser data removes it.</div>
+  <div class="row"><button id="download">Download backup (JSON)</button></div>
+  <label class="field">Restore from a backup file<input type="file" id="file" accept=".json,application/json"></label>
+  <label class="field" style="margin-top:10px">Or paste an old backup code<input id="oldCode"></label>
+  <div class="row"><button id="restoreCode">Restore old code</button></div>
+</details>
+</main>
+
+<script>
+'use strict';
+/* ================= Utilities ================= */
+const $ = id => document.getElementById(id);
+const DAY = 864e5;
+const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s);
+const todayStr = () => { const d = new Date(); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString().slice(0, 10); };
+const addDays = (s, n) => new Date(Date.parse(s) + n * DAY).toISOString().slice(0, 10);
+const diffDays = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
+const fmt = (s, year = true) => new Date(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(year && { year: 'numeric' }), timeZone: 'UTC' });
+const fmtTime = iso => new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
+const plural = n => `${n} page${n === 1 ? '' : 's'}`;
+function notify(text) { $('msg').textContent = text; $('msg').hidden = !text; }
+
+/* ================= Data access (IndexedDB) ================= */
+const DB_NAME = 'seerahTracker', DB_VERSION = 1, OLD_KEY = 'seerah-checklist-v1';
+let dbPromise;
+function openDb() {
+  return dbPromise ||= new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore('settings', { keyPath: 'key' });
+      req.result.createObjectStore('logs', { keyPath: 'id', autoIncrement: true }).createIndex('date', 'date');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+// Runs work() inside one transaction, so a failure leaves nothing half-saved.
+async function tx(mode, work) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const t = db.transaction(['settings', 'logs'], mode);
+    const result = work(t.objectStore('settings'), t.objectStore('logs'));
+    t.oncomplete = () => resolve(result);
+    t.onerror = t.onabort = () => reject(t.error);
+  });
+}
+async function readAll() {
+  const [s, l] = await tx('readonly', (settings, logs) => [settings.get('main'), logs.getAll()]);
+  return { settings: s.result, logs: l.result };
+}
+const replaceAll = data => tx('readwrite', (settings, logs) => {
+  settings.clear(); logs.clear();
+  settings.put(data.settings);
+  data.logs.forEach(x => logs.put(x));
+});
+
+/* ================= Business logic ================= */
+let S, logs = [];
+
+const newSettings = (total, round, base) => ({ key: 'main', total, round, base, target: '', planFrom: '', planPage: 0 });
+
+// Converts the old tick-list format {done:[], shift:[]} into a last completed page.
+function fromOld(old) {
+  if (!old || !Array.isArray(old.done)) throw new Error('Not a valid backup code.');
+  const PART1 = 48, ALL = PART1 + 195;
+  const done = new Set(old.done.filter(i => isInt(i, 0, ALL - 1)));
+  const run = (from, to) => { let n = 0; while (from + n < to && done.has(from + n)) n++; return n; };
+  const k1 = run(0, PART1), finished = k1 === PART1, k2 = finished ? run(PART1, ALL) : 0;
+  const base = finished ? Math.min(k2 * 3, 584) : 440 + k1 * 3;
+  return { data: { settings: newSettings(584, finished ? 2 : 1, base), logs: [] }, skipped: done.size - k1 - k2 };
+}
+
+const roundLogs = () => logs.filter(x => x.round === S.round);
+const sum = list => list.reduce((n, x) => n + x.pages, 0);
+const currentPage = () => S.base + sum(roundLogs());
+
+function stats() {
+  const today = todayStr(), cur = currentPage(), left = S.total - cur;
+  const readToday = sum(roundLogs().filter(x => x.date === today));
+  const startOfDay = cur - readToday;
+  const daysLeft = S.target ? diffDays(today, S.target) + 1 : 0;
+  const todayTarget = daysLeft > 0 ? Math.ceil((S.total - startOfDay) / daysLeft) : 0;
+  const nextTarget = daysLeft > 1 ? Math.ceil(left / (daysLeft - 1)) : left;
+  const last7 = sum(logs.filter(x => x.date >= addDays(today, -6) && x.date <= today));
+
+  // Average over the days logged so far (maximum 7), used for the forecast.
+  const first = logs.reduce((m, x) => (x.date < m ? x.date : m), today);
+  const average = last7 / Math.min(7, diffDays(first, today) + 1);
+
+  const dates = new Set(logs.map(x => x.date));
+  let streak = 0;
+  for (let d = dates.has(today) ? today : addDays(today, -1); dates.has(d); d = addDays(d, -1)) streak++;
+
+  // Compare with an even plan drawn from the day the target was saved.
+  let status = '';
+  if (daysLeft > 0 && left > 0) {
+    const days = diffDays(S.planFrom, S.target) + 1, gone = diffDays(S.planFrom, today);
+    const expected = n => S.planPage + Math.floor((S.total - S.planPage) * Math.min(days, Math.max(0, n)) / days);
+    const behind = expected(gone) - cur, ahead = cur - expected(gone + 1);
+    status = behind > 0 ? `Behind plan by ${plural(behind)}` : ahead > 0 ? `Ahead of plan by ${plural(ahead)}` : 'On track';
+  }
+  return { today, cur, left, readToday, daysLeft, todayTarget, nextTarget, last7, average, streak, status };
+}
+
+// One row per calendar day: actual reading for past days, planned pages for the rest.
+function buildRows() {
+  const s = stats(), byDate = new Map();
+  roundLogs().forEach(x => byDate.set(x.date, (byDate.get(x.date) || 0) + x.pages));
+  const start = [...byDate.keys(), S.planFrom || s.today, s.today].sort()[0];
+  const rows = [];
+  let page = S.base;
+  const push = (date, pages, done) => {
+    rows.push({ date, pages, done, a: pages ? page + 1 : 0, b: pages ? page + pages : 0 });
+    page += pages;
+  };
+  for (let d = start; d <= s.today; d = addDays(d, 1)) {
+    if (byDate.has(d)) push(d, byDate.get(d), true);
+    else if (d < s.today) push(d, 0, false);
+  }
+  // Plan the remaining pages. Without a valid target keep the original 3 pages a day.
+  const hasTarget = s.daysLeft > 0;
+  let d = s.today;
+  if (s.readToday) {
+    const rest = hasTarget ? Math.min(S.total - page, s.todayTarget - s.readToday) : 0;
+    if (rest > 0) push(d, rest, false);
+    d = addDays(d, 1);
+  }
+  for (; page < S.total; d = addDays(d, 1)) {
+    const n = hasTarget ? Math.ceil((S.total - page) / Math.max(1, diffDays(d, S.target) + 1)) : 3;
+    push(d, Math.min(n, S.total - page), false);
+  }
+  rows.forEach((r, i) => { r.n = i + 1; });
+  return rows;
+}
+
+function checkEntry(date, pages, id) {
+  if (!isDate(date) || date < '2020-01-01' || date > todayStr()) throw new Error('Enter a date that is today or earlier.');
+  const room = S.total - S.base - sum(roundLogs().filter(x => x.id !== id));
+  if (!isInt(pages, 1, room)) throw new Error(room ? `Pages read must be a whole number from 1 to ${room}.` : 'This round is already complete.');
+}
+
+async function saveEntry(date, pages, id) {
+  await load();
+  checkEntry(date, pages, id);
+  const old = logs.find(x => x.id === id);
+  if (id && !old) throw new Error('That entry no longer exists.');
+  // The read time is only known for entries made for today.
+  const at = old && old.date === date ? old.at : date === todayStr() ? new Date().toISOString() : '';
+  await tx('readwrite', (_, store) => store.put({ ...(id && { id }), round: old ? old.round : S.round, date, pages, at }));
+}
+
+async function saveSettings(total, page, target) {
+  await load();
+  const logged = sum(roundLogs());
+  if (!isInt(total, 1, 10000)) throw new Error('Total pages must be from 1 to 10000.');
+  if (!isInt(page, 0, total)) throw new Error(`Last page completed must be from 0 to ${total}.`);
+  if (page < logged) throw new Error(`You have logged ${plural(logged)} in this round. Delete entries before going lower than page ${logged}.`);
+  if (target && target !== S.target && (!isDate(target) || target < todayStr())) throw new Error('Target date must be today or later.');
+  const changed = total !== S.total || page !== currentPage() || target !== S.target;
+  const next = { ...S, total, base: page - logged, target };
+  if (changed) {
+    const readToday = sum(roundLogs().filter(x => x.date === todayStr()));
+    next.planFrom = target ? todayStr() : '';
+    next.planPage = Math.max(0, page - readToday);
+  }
+  await tx('readwrite', store => store.put(next));
+}
+
+function parseBackup(text) {
+  const data = JSON.parse(text);
+  if (data && Array.isArray(data.done)) return fromOld(data).data;
+  const s = data && data.settings;
+  const dateOrEmpty = v => v === '' || isDate(v);
+  const ok = data && data.app === 'seerahTracker' && data.version === 1 && s && Array.isArray(data.logs)
+    && isInt(s.total, 1, 10000) && isInt(s.round, 1, 1000) && isInt(s.base, 0, s.total)
+    && dateOrEmpty(s.target) && dateOrEmpty(s.planFrom) && isInt(s.planPage, 0, s.total) && (!s.target || s.planFrom)
+    && data.logs.every(x => x && isInt(x.id, 1, 1e9) && isInt(x.round, 1, s.round) && isInt(x.pages, 1, 10000)
+      && isDate(x.date) && x.date >= '2020-01-01' && (x.at === '' || !isNaN(Date.parse(x.at))))
+    && new Set(data.logs.map(x => x.id)).size === data.logs.length
+    && s.base + sum(data.logs.filter(x => x.round === s.round)) <= s.total;
+  if (!ok) throw new Error('This is not a valid Seerah backup.');
+  const { total, round, base, target, planFrom, planPage } = s;
+  return {
+    settings: { key: 'main', total, round, base, target, planFrom, planPage },
+    logs: data.logs.map(({ id, round, date, pages, at }) => ({ id, round, date, pages, at }))
+  };
+}
+
+function updateText() {
+  const s = stats();
+  const last = [...logs].sort((a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at)).at(-1);
+  const pace = s.todayTarget && s.readToday >= s.todayTarget ? s.nextTarget : s.todayTarget;
+  return [
+    `Seerah Reading Update, ${fmt(s.today)}`,
+    `Last read: ${last ? fmt(last.date) + (last.at ? ', ' + fmtTime(last.at) : '') : 'not logged yet'}`,
+    `Page completed: ${s.cur} of ${S.total} (${Math.floor(s.cur * 100 / S.total)}%)` + (S.round > 1 ? `, round ${S.round}` : ''),
+    `Last 7 days: ${plural(s.last7)}`,
+    !S.target ? 'Target: not set' : `Target: ${fmt(S.target)}` + (s.left && pace ? `, ${plural(pace)}/day` : ''),
+    s.status && `Status: ${s.status}`
+  ].filter(Boolean).join('\n');
+}
+
+/* ================= Presentation ================= */
+const GROUP = 10;
+let rows = [], open = null, hideDone = false, editId = 0;
+
+async function load() {
+  const data = await readAll();
+  S = data.settings; logs = data.logs;
+}
+
+function render() {
+  const s = stats();
+  rows = buildRows();
+  const complete = s.left === 0;
+
+  $('tLabel').textContent = `Round ${S.round} · ${fmt(s.today)}`;
+  if (complete) { $('tPages').textContent = 'Alhamdulillah, round complete'; $('tNote').textContent = ''; }
+  else if (s.daysLeft > 0) {
+    const rest = Math.max(0, s.todayTarget - s.readToday);
+    $('tPages').textContent = rest ? `Read ${plural(rest)} today` : 'Today’s target met';
+    $('tNote').textContent = `Daily target ${s.todayTarget} · read today ${s.readToday}`
+      + (rest ? ` · pages ${s.cur + 1}–${s.cur + rest}` : s.daysLeft > 1 ? ` · tomorrow ${s.nextTarget}` : '');
+  } else {
+    $('tPages').textContent = `Next page: ${s.cur + 1}`;
+    $('tNote').textContent = S.target ? 'The target date has passed. Set a new one in Settings.' : 'Set a target date in Settings to get a daily target.';
+  }
+  $('logForm').hidden = complete && !editId;
+  $('newRound').hidden = !complete;
+
+  const finish = complete ? '' : s.average > 0
+    ? `At your recent average (${s.average.toFixed(1)}/day) you finish on ${fmt(addDays(s.today, Math.max(0, Math.ceil(s.left / s.average))))}.`
+    : 'No reading in the last 7 days, so there is no forecast.';
+  $('stats').innerHTML = `<div>Page <strong>${s.cur} / ${S.total}</strong> (${Math.floor(s.cur * 100 / S.total)}%) · ${s.left} left</div>
+    <progress max="${S.total}" value="${s.cur}"></progress>
+    <div>${S.target ? `Target ${fmt(S.target)}` : 'No target date'}${s.status ? ' · ' + s.status : ''}</div>
+    <div class="mut">Last 7 days: ${plural(s.last7)} · Streak: ${s.streak} day${s.streak === 1 ? '' : 's'}</div>
+    <div class="mut">${finish}</div>`;
+
+  renderList(s);
+  renderEntries();
+}
+
+function renderList(s) {
+  const q = $('q').value.trim().toLowerCase(), page = /^\d+$/.test(q) ? +q : 0;
+  const match = r => !(hideDone && r.done) && (!q || (page ? page >= r.a && page <= r.b : fmt(r.date).toLowerCase().includes(q)));
+  const next = rows.find(r => !r.done && r.date >= s.today);
+  const lastDone = [...rows].reverse().find(r => r.done);
+  if (!open) open = new Set([Math.floor(((next || rows.at(-1))?.n - 1 || 0) / GROUP)]);
+
+  const rowHtml = r => {
+    const missed = !r.done && r.date < s.today;
+    const enabled = r === next || r === lastDone;
+    const note = missed ? 'no reading' : r.done ? 'read' : r.date === s.today ? 'today' : 'planned';
+    return `<div class="day ${r === next ? 'now' : ''} ${missed ? 'missed' : ''}">
+      <input type="checkbox" data-n="${r.n}" aria-label="Day ${r.n}" ${r.done ? 'checked' : ''} ${enabled ? '' : 'disabled'}>
+      <div>${fmt(r.date, false)}<br><span class="mut">Day ${r.n} · ${note}</span></div>
+      <b>${r.pages ? `p. ${r.a}–${r.b}<br><span class="mut">${plural(r.pages)}</span>` : '—'}</b></div>`;
+  };
+
+  let html = '';
+  for (let i = 0; i < rows.length; i += GROUP) {
+    const group = rows.slice(i, i + GROUP), shown = group.filter(match), g = i / GROUP;
+    if (!shown.length) continue;
+    const withPages = group.filter(r => r.pages);
+    const range = withPages.length ? `p. ${withPages[0].a}–${withPages.at(-1).b}` : 'no reading';
+    const isOpen = q || open.has(g);
+    html += `<details ${isOpen ? 'open' : ''}><summary data-g="${g}">Days ${group[0].n}–${group.at(-1).n} · ${range} · ${group.filter(r => r.done).length}/${group.length} done</summary>${isOpen ? shown.map(rowHtml).join('') : ''}</details>`;
+  }
+  $('list').innerHTML = html || '<div class="day mut">Nothing to show.</div>';
+  $('hide').className = hideDone ? 'main' : '';
+}
+
+function renderEntries() {
+  const sorted = [...logs].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  $('count').textContent = `(${logs.length})`;
+  $('entries').innerHTML = sorted.map(x => `<div class="entry"><span>${fmt(x.date)} · ${plural(x.pages)}${S.round > 1 ? ` · round ${x.round}` : ''}</span>
+    ${x.round === S.round ? `<button data-edit="${x.id}">Edit</button><button data-del="${x.id}">Delete</button>` : ''}</div>`).join('')
+    || '<div class="mut">No entries yet. Pages read before this version are included in your current page.</div>';
+}
+
+function fillForms() {
+  $('sTotal').value = S.total; $('sPage').value = currentPage(); $('sTarget').value = S.target;
+}
+function resetLogForm() {
+  editId = 0;
+  $('logDate').value = $('logDate').max = todayStr();
+  $('logPages').value = '';
+  $('logSave').textContent = 'Add reading';
+  $('logCancel').hidden = true;
+}
+
+// Every user action goes through here: run it, reload from the database, redraw.
+async function act(work, success = '') {
+  try {
+    notify('');
+    await work();
+    await load(); resetLogForm(); fillForms(); render();
+    notify(success);
+    return true;
+  } catch (e) {
+    console.error(e);
+    notify(e instanceof SyntaxError ? 'That is not valid backup data.' : e?.message || 'Could not save. Please try again.');
+    try { await load(); render(); } catch (x) { console.error(x); }
+    return false;
+  }
+}
+
+// Re-reads the data and redraws without clearing anything the user is typing.
+async function refresh() {
+  try {
+    await load();
+    $('logDate').max = todayStr();
+    if (!editId && !$('logPages').value) $('logDate').value = todayStr();
+    render();
+  } catch (e) { console.error(e); notify('Could not read the data. Please reload.'); }
+}
+
+async function restore(text) {
+  const data = parseBackup(text);
+  if (!confirm(`Replace all current data with this backup (${data.logs.length} entries)?`)) throw new Error('Restore cancelled.');
+  await replaceAll(data);
+  open = null;
+}
+
+$('logForm').onsubmit = e => {
+  e.preventDefault();
+  act(() => saveEntry($('logDate').value, Number($('logPages').value), editId || undefined), 'Saved.');
+};
+$('logCancel').onclick = () => { resetLogForm(); render(); };
+$('setForm').onsubmit = e => {
+  e.preventDefault();
+  act(() => saveSettings($('sTotal').value === '' ? NaN : Number($('sTotal').value),
+    $('sPage').value === '' ? NaN : Number($('sPage').value), $('sTarget').value), 'Settings saved.');
+};
+$('newRound').onclick = () => {
+  if (!confirm('Start the next round from page 1? Your entries are kept.')) return;
+  open = null;
+  act(() => tx('readwrite', store => store.put(newSettings(S.total, S.round + 1, 0))), 'New round started. Set a target date in Settings.');
+};
+
+$('list').addEventListener('click', e => {
+  const summary = e.target.closest('summary');
+  if (!summary) return;
+  e.preventDefault();
+  const g = +summary.dataset.g;
+  open.has(g) ? open.delete(g) : open.add(g);
+  render();
+});
+$('list').addEventListener('change', e => {
+  const row = rows[e.target.dataset.n - 1];
+  if (e.target.checked) return act(() => saveEntry(todayStr(), row.pages), 'Saved.');
+  if (!confirm(`Remove the reading logged on ${fmt(row.date)} (${plural(row.pages)})?`)) return render();
+  act(() => tx('readwrite', (_, store) => roundLogs().filter(x => x.date === row.date).forEach(x => store.delete(x.id))), 'Removed.');
+});
+$('entries').addEventListener('click', e => {
+  const { edit, del } = e.target.dataset;
+  const entry = logs.find(x => x.id === Number(edit || del));
+  if (!entry) return;
+  if (edit) {
+    editId = entry.id;
+    $('logDate').value = entry.date; $('logPages').value = entry.pages;
+    $('logSave').textContent = 'Update reading'; $('logCancel').hidden = false; $('logForm').hidden = false;
+    $('logForm').scrollIntoView({ block: 'center' });
+  } else if (confirm(`Delete ${plural(entry.pages)} on ${fmt(entry.date)}?`)) {
+    act(() => tx('readwrite', (_, store) => store.delete(entry.id)), 'Entry deleted.');
+  }
+});
+
+$('q').oninput = render;
+$('hide').onclick = () => { hideDone = !hideDone; render(); };
+$('expand').onclick = () => { open = new Set(rows.map((_, i) => Math.floor(i / GROUP))); render(); };
+$('collapse').onclick = () => { open = new Set(); render(); };
+
+$('makeUpdate').onclick = async () => {
+  await refresh();
+  $('update').value = updateText();
+  $('update').hidden = $('copy').hidden = false;
+};
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('update').value); notify('Update copied.'); }
+  catch (e) { $('update').select(); notify('Select the text and copy it.'); }
+};
+
+$('download').onclick = async () => {
+  await refresh();
+  const { key, ...settings } = S;
+  const backup = { app: 'seerahTracker', version: DB_VERSION, exportedAt: new Date().toISOString(), settings, logs };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
+  a.download = `seerah-backup-${todayStr()}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('file').onchange = async e => {
+  const file = e.target.files[0];
+  if (file) await act(async () => restore(await file.text()), 'Backup restored.');
+  e.target.value = '';
+};
+$('restoreCode').onclick = () => act(() => restore($('oldCode').value), 'Backup restored.');
+
+const setTheme = t => {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('seerah-theme', t); } catch (e) { console.warn(e); }
+};
+$('theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S) refresh(); });
+
+/* ================= Start-up ================= */
+async function init() {
+  try {
+    let old, theme;
+    try {
+      old = JSON.parse(localStorage.getItem(OLD_KEY));
+      theme = localStorage.getItem('seerah-theme');
+    } catch (e) { console.warn(e); }
+    setTheme(theme || (old?.theme === 'light' ? 'light' : 'dark'));
+    await load();
+    let message = '';
+    if (!S) {
+      // First run: convert the old ticks. The old data is left in place as a fallback.
+      let result;
+      try { result = fromOld(old || { done: [0] }); }
+      catch (e) { console.warn(e); result = fromOld({ done: [0] }); }
+      await replaceAll(result.data);
+      await load();
+      message = `Starting at page ${currentPage()}. Check it in Settings and set your target date.`
+        + (result.skipped ? ` ${result.skipped} out-of-order tick(s) were not carried over.` : '');
+      $('settings').open = true;
+    }
+    resetLogForm(); fillForms(); render(); notify(message);
+  } catch (e) {
+    console.error(e);
+    notify('Could not open the local database. Check that browser storage is allowed (not private mode), then reload.');
+  }
+}
+init();
+</script>
+</body>
+</html>

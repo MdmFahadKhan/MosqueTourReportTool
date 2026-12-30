@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FinanceDataApi")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2415877245bf9ccd58dbde0313664ddb414d2bbe")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+d55f6dbed12fc4bb6655dd73d0841e143fb7302c")]
 [assembly: System.Reflection.AssemblyProductAttribute("FinanceDataApi")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FinanceDataApi")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
