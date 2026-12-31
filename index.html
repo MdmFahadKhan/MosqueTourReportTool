@@ -367,6 +367,110 @@ kbd{ background:var(--surface-3); color:var(--text); border:1px solid var(--bord
   position:fixed; inset:0; background:rgba(4,32,31,.55); z-index:3000;
   display:none; align-items:center; justify-content:center; backdrop-filter:blur(2px);
 }
+/* ============================================================
+   MOBILE / TOUCH
+   ============================================================ */
+.sort-wrap{ position:relative; }
+.sort-icon, .bm-more, .fab, .ctx-title, .ctx-backdrop{ display:none; }
+
+/* Phones: portrait and landscape */
+@media (max-width:767.98px), (max-height:500px) and (pointer:coarse){
+  html{ scroll-padding-top:0; }
+
+  /* Header scrolls away, on one row */
+  .app-header{ position:static; }
+  .app-header .container-xxl{ flex-wrap:nowrap!important; }
+  .app-header .ms-auto{ flex-wrap:nowrap!important; }
+  .brand-sub, .btn-label, #btnShortcuts, #btnAddBookmark{ display:none; }
+  .brand-mark{ width:34px; height:34px; }
+  .brand-title{ font-size:1.05rem; }
+  #btnSync i{ margin:0!important; }
+  .app-header .btn{ min-width:44px; min-height:44px; }
+
+  /* Only the search row sticks, at the very top */
+  .toolbar-sticky{ top:0; padding:.5rem 0; margin-bottom:.75rem; }
+  .toolbar-row{ flex-wrap:nowrap; }
+  .toolbar-row > .tb-search{ flex:1 1 0; width:auto; min-width:0; }
+  .toolbar-row > .tb-btn{ flex:0 0 auto; width:calc(46px + var(--bs-gutter-x)); }
+  .sort-wrap, #btnManageCategories{ width:46px; height:46px; }
+  #btnManageCategories{ padding:0; }
+  #btnManageCategories i{ margin:0!important; }
+  /* Invisible select over an icon keeps the native picker */
+  .sort-wrap .form-select{ position:absolute; top:0; left:0; width:100%; height:100%; opacity:0; z-index:1; }
+  .sort-icon{
+    display:flex; align-items:center; justify-content:center; width:100%; height:100%;
+    border:1px solid var(--border-c); border-radius:var(--radius-md);
+  }
+
+  /* Stats: one slim row */
+  .stats-row{ --bs-gutter-x:.5rem; margin-bottom:1rem!important; }
+  .stats-row > div{ width:25%; }
+  .stat-card{ padding:.55rem .25rem; text-align:center; height:100%; }
+  .stat-card > div{ justify-content:center!important; }
+  .stat-value{ font-size:1.35rem; }
+  .stat-label{ font-size:.58rem; letter-spacing:.02em; }
+  .stat-icon, .stat-card::after{ display:none; }
+
+  /* Quick Launch: swipeable strip */
+  #quickLaunchSection .sync-hint{ display:none; }
+  #quickLaunchGrid{
+    flex-wrap:nowrap; overflow-x:auto; scroll-snap-type:x proximity;
+    -webkit-overflow-scrolling:touch; padding-bottom:.35rem;
+  }
+  #quickLaunchGrid > div{ flex:0 0 46%; max-width:240px; scroll-snap-align:start; }
+  .quick-launch-btn{ padding-left:2.75rem; }
+  .ql-star{ left:.2rem; width:40px; height:40px; }
+
+  /* Compact bookmark rows */
+  .accordion-body{ padding:.5rem; }
+  .bookmark-card{ flex-wrap:nowrap; gap:.6rem; padding:.55rem .5rem; margin-bottom:.45rem; }
+  .bookmark-card .bm-name{ font-size:.92rem; overflow-wrap:anywhere; }
+  .bookmark-card .bm-actions{ width:auto; margin-top:0; }
+  .bookmark-card .bm-actions > :not(.bm-more){ display:none; }
+  .bookmark-card .bm-more{ display:flex; }
+  .btn-icon{ width:44px; height:44px; flex-shrink:0; }
+
+  /* Context menu becomes a bottom sheet */
+  .ctx-menu{
+    left:0!important; right:0; top:auto!important; bottom:0;
+    border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+    padding:.5rem .5rem calc(.75rem + env(safe-area-inset-bottom));
+    max-height:80vh; overflow-y:auto;
+  }
+  .ctx-menu button{ min-height:48px; font-size:1rem; }
+  .ctx-title{
+    display:block; padding:.4rem .7rem .6rem; font-weight:700; overflow-wrap:anywhere;
+    border-bottom:1px solid var(--border-c); margin-bottom:.25rem;
+  }
+  .ctx-backdrop.show{
+    display:block; position:fixed; top:0; right:0; bottom:0; left:0;
+    background:rgba(0,0,0,.5); z-index:1990; touch-action:none;
+  }
+
+  /* Floating add button */
+  .fab{
+    display:flex; align-items:center; justify-content:center; position:fixed; z-index:1025;
+    right:16px; bottom:calc(16px + env(safe-area-inset-bottom));
+    width:56px; height:56px; border-radius:50%; font-size:1.6rem; box-shadow:var(--shadow-lift);
+  }
+  .app-footer{ margin-top:1.5rem; padding-bottom:6rem; }
+  #toastContainer{ bottom:80px!important; }
+
+  /* While searching, show only the search row and results */
+  body.is-searching #appHeader,
+  body.is-searching .stats-row,
+  body.is-searching #quickLaunchSection,
+  body.is-searching .fab{ display:none; }
+  body.is-searching main > .container-xxl:first-child{ padding-top:0!important; }
+}
+
+/* Touch screens: larger targets, no "stuck" hover state */
+@media (hover:none){
+  .stat-card:hover, .quick-launch-btn:hover, .bookmark-card:hover{ transform:none; }
+  .bookmark-card:hover{ border-color:var(--border-c); background:var(--surface-2); }
+  .quick-launch-btn:hover{ border-color:var(--border-c); background:var(--surface); }
+  .bookmark-card:active, .quick-launch-btn:active{ border-color:var(--accent-strong); background:var(--surface-3); }
+}
 </style>
 </head>
 <body>
@@ -391,8 +495,8 @@ kbd{ background:var(--surface-3); color:var(--text); border:1px solid var(--bord
       <button class="btn btn-ghost btn-sm" id="btnTheme" title="Toggle theme (Ctrl+D)" aria-label="Toggle dark or light theme">
         <i class="bi bi-moon-stars-fill" id="themeIcon"></i>
       </button>
-      <button class="btn btn-outline-gold btn-sm" id="btnSync" title="Backup &amp; restore (Ctrl+E / Ctrl+I)">
-        <i class="bi bi-arrow-down-up me-1"></i>Backup
+      <button class="btn btn-outline-gold btn-sm" id="btnSync" title="Backup &amp; restore (Ctrl+E / Ctrl+I)" aria-label="Backup and restore">
+        <i class="bi bi-arrow-down-up me-1"></i><span class="btn-label">Backup</span>
       </button>
       <input type="file" id="fileImportInput" accept=".csv,.json,.txt" class="d-none">
       <button class="btn btn-gold btn-sm" id="btnAddBookmark" title="Add bookmark (Ctrl+N)">
@@ -408,7 +512,7 @@ kbd{ background:var(--surface-3); color:var(--text); border:1px solid var(--bord
     <!-- ============================================================
          DASHBOARD CARDS
          ============================================================ -->
-    <section class="row g-3 mb-4" aria-label="Dashboard summary">
+    <section class="row g-3 mb-4 stats-row" aria-label="Dashboard summary">
       <div class="col-6 col-lg-3">
         <div class="stat-card">
           <div class="d-flex justify-content-between align-items-start">
@@ -473,26 +577,29 @@ kbd{ background:var(--surface-3); color:var(--text); border:1px solid var(--bord
        ============================================================ -->
   <div class="toolbar-sticky">
     <div class="container-xxl">
-      <div class="row g-2 align-items-center">
-        <div class="col-12 col-md-6">
+      <div class="row g-2 align-items-center toolbar-row">
+        <div class="col-12 col-md-6 tb-search">
           <div class="search-wrap">
             <i class="bi bi-search"></i>
-            <input type="text" class="form-control form-control-search" id="searchInput"
+            <input type="text" class="form-control form-control-search" id="searchInput" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off"
                    placeholder="Search by name or category..." aria-label="Search bookmarks">
             <button class="search-clear" id="btnClearSearch" aria-label="Clear search"><i class="bi bi-x-lg"></i></button>
           </div>
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md-3 tb-btn">
+          <div class="sort-wrap">
+          <span class="sort-icon" aria-hidden="true"><i class="bi bi-sort-down"></i></span>
           <select class="form-select" id="sortSelect" aria-label="Sort bookmarks">
             <option value="name-asc">Name A–Z</option>
             <option value="name-desc">Name Z–A</option>
             <option value="recent">Recently Added</option>
             <option value="category">Category</option>
           </select>
+          </div>
         </div>
-        <div class="col-6 col-md-3">
-          <button class="btn btn-ghost w-100" id="btnManageCategories">
-            <i class="bi bi-tags me-1"></i>Manage Categories
+        <div class="col-6 col-md-3 tb-btn">
+          <button class="btn btn-ghost w-100" id="btnManageCategories" aria-label="Manage categories">
+            <i class="bi bi-tags me-1"></i><span class="btn-label">Manage Categories</span>
           </button>
         </div>
       </div>
@@ -521,19 +628,23 @@ kbd{ background:var(--surface-3); color:var(--text); border:1px solid var(--bord
 </main>
 
 <footer class="app-footer">
-  <div>Bookmark Dashboard &middot; Version 1.1</div>
+  <div>Bookmark Dashboard &middot; Version 1.2</div>
   <div>Stored Locally &middot; HTML • CSS • JavaScript • Bootstrap</div>
 </footer>
 
 <!-- ============================================================
      CONTEXT MENU
      ============================================================ -->
+<div class="ctx-backdrop" id="ctxBackdrop"></div>
 <div class="ctx-menu" id="ctxMenu" role="menu">
+  <div class="ctx-title" id="ctxTitle"></div>
   <button role="menuitem" id="ctxOpen"><i class="bi bi-box-arrow-up-right"></i>Open</button>
   <button role="menuitem" id="ctxCopy"><i class="bi bi-clipboard"></i>Copy URL</button>
   <button role="menuitem" id="ctxEdit"><i class="bi bi-pencil"></i>Edit</button>
   <button role="menuitem" id="ctxDelete" class="text-danger"><i class="bi bi-trash"></i>Delete</button>
 </div>
+
+<button type="button" class="btn btn-gold fab" id="fabAdd" aria-label="Add bookmark"><i class="bi bi-plus-lg"></i></button>
 
 <!-- ============================================================
      ADD / EDIT BOOKMARK MODAL
@@ -755,6 +866,8 @@ const DEFAULT_CATEGORY_COLORS = {
 const COLOR_CYCLE = ['primary','success','info','warning','danger','secondary'];
 const QUICK_LAUNCH_MAX = 10;
 const CODE_PREFIX = 'BMD1-';
+// Must match the phone media query in the CSS
+const PHONE_QUERY = window.matchMedia('(max-width:767.98px), (max-height:500px) and (pointer:coarse)');
 
 /* ============================================================
    GLOBAL VARIABLES
@@ -1451,6 +1564,7 @@ function renderQuickLaunch(){
   }
   section.classList.remove('d-none');
 
+  const stripPosition = grid.scrollLeft;   // keep the swipe position after a re-render
   grid.innerHTML = list.map(b => `
     <div class="col-6 col-md-4 col-lg-3 col-xl-2">
       <div class="ql-item">
@@ -1468,6 +1582,7 @@ function renderQuickLaunch(){
       </div>
     </div>
   `).join('');
+  grid.scrollLeft = stripPosition;
 
   grid.querySelectorAll('[data-ql-fav]').forEach(btn => {
     btn.addEventListener('click', (ev) => {
@@ -1483,6 +1598,9 @@ function renderQuickLaunch(){
    ============================================================ */
 function showContextMenu(x, y, bookmarkId){
   ctxTargetBookmarkId = bookmarkId;
+  const bm = bookmarks.find(b => b.id === bookmarkId);
+  document.getElementById('ctxTitle').textContent = bm ? bm.name : '';
+  document.getElementById('ctxBackdrop').classList.add('show');
   const menu = document.getElementById('ctxMenu');
   menu.style.display = 'block';
   const menuWidth = menu.offsetWidth || 180;
@@ -1494,6 +1612,7 @@ function showContextMenu(x, y, bookmarkId){
 }
 function hideContextMenu(){
   document.getElementById('ctxMenu').style.display = 'none';
+  document.getElementById('ctxBackdrop').classList.remove('show');
   ctxTargetBookmarkId = null;
 }
 
@@ -1504,6 +1623,8 @@ function renderCategoriesAndBookmarks(){
   const container = document.getElementById('categoryAccordion');
   const emptyState = document.getElementById('emptyState');
   const noResultsState = document.getElementById('noResultsState');
+
+  document.body.classList.toggle('is-searching', getSearchTerm().length > 0);
 
   if (!bookmarks.length){
     container.innerHTML = '';
@@ -1581,6 +1702,7 @@ function renderCategoriesAndBookmarks(){
       if (action === 'edit') openEditBookmarkModal(id);
       if (action === 'delete') requestDeleteBookmark(id);
       if (action === 'favorite') toggleFavorite(id);
+      if (action === 'more') showContextMenu(ev.clientX, ev.clientY, id);
     });
   });
 
@@ -1626,6 +1748,9 @@ function renderBookmarkCard(b){
       <button class="btn-icon" data-action="delete" data-id="${escapeHtml(b.id)}" title="Delete" aria-label="Delete bookmark">
         <i class="bi bi-trash"></i>
       </button>
+      <button class="btn-icon bm-more" data-action="more" data-id="${escapeHtml(b.id)}" aria-label="More actions">
+        <i class="bi bi-three-dots-vertical"></i>
+      </button>
     </div>
   </div>`;
 }
@@ -1668,7 +1793,22 @@ function wireEvents(){
     if (e.key === 'Enter'){ e.preventDefault(); addCategoryFromModal(); }
   });
 
-  document.getElementById('searchInput').addEventListener('input', debounce(renderCategoriesAndBookmarks, 120));
+  const searchInput = document.getElementById('searchInput');
+  searchInput.addEventListener('input', debounce(() => {
+    renderCategoriesAndBookmarks();
+    if (PHONE_QUERY.matches) window.scrollTo(0, 0);   // results start right under the search box
+  }, 120));
+  // Keyboard "search / enter" key closes the keyboard so results are visible
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') searchInput.blur();
+  });
+  const fullPlaceholder = searchInput.placeholder;
+  const syncPlaceholder = () => {
+    searchInput.placeholder = PHONE_QUERY.matches ? 'Search...' : fullPlaceholder;
+  };
+  syncPlaceholder();
+  window.addEventListener('resize', syncPlaceholder);
+  document.getElementById('fabAdd').addEventListener('click', openAddBookmarkModal);
   document.getElementById('btnClearSearch').addEventListener('click', () => {
     const input = document.getElementById('searchInput');
     input.value = '';
