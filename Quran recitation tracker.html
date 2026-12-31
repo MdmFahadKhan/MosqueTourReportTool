@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quran recitation tracker</title>
+<meta name="claude:search" content="A daily Quran recitation checklist that goes ruku by ruku through all 558 rukus, surah by surah. Set how many rukus a day, tick each one off, add a note, and see progress, streak, finish date and completed khatms. Dark teal and gold reading journal, like a habit tracker or khatm planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1e8,#0c2a2c);--panel:light-dark(#ffffff,#123a3c);--ink:light-dark(#10292a,#eef4f0);--mute:light-dark(#4f6564,#a9c2bd);--gold:light-dark(#9a6b12,#e2b54f);--teal:light-dark(#0f5e5a,#3fb3a6);--line:light-dark(#d9d2bf,#24504f);--miss:light-dark(#b23b2e,#ef8a7a);--band:light-dark(#0f4f4c,#082022)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Outfit,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--band);color:#f3efe2;padding:28px 16px 34px}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+header .wrap{padding:0}
+.ar{font:700 34px/1.2 Amiri,serif;color:#e2b54f;margin:0}
+h1{font-size:34px;line-height:1.05;margin:6px 0 18px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stat b{display:block;font-size:26px;color:#e2b54f;line-height:1.1}
+.stat span{font-size:14px;color:#c9dcd7}
+.bar{height:10px;background:#ffffff22;border-radius:6px;margin-top:18px;overflow:hidden}
+.bar i{display:block;height:100%;background:#e2b54f;width:0;transition:width .4s}
+.sync{font-size:13px;color:var(--mute);margin:8px 0 0}
+header .sync{color:#c9dcd7}
+.today{background:var(--panel);border:2px solid var(--gold);border-radius:16px;padding:20px;margin:-20px auto 24px;max-width:828px;position:relative}
+.today small{color:var(--mute)}
+.today h2{font-size:24px;margin:4px 0 10px}
+button{font:inherit;cursor:pointer;border-radius:12px;min-height:44px;padding:0 18px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.main{background:var(--teal);color:#fff;border:0;font-weight:600;width:100%;font-size:18px;margin-top:12px}
+.main.done{background:var(--gold);color:#1b1404}
+textarea{width:100%;font-size:16px;line-height:1.4;font-family:inherit;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:var(--ink);margin-top:12px;resize:vertical;min-height:48px}
+.status{font-weight:600;margin:12px 0 0}
+.ok{color:var(--teal)}.behind{color:var(--miss)}
+section h3{font-size:20px;margin:28px 0 10px}
+.list{border-radius:12px;overflow:hidden}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.row:last-child{border-bottom:0}
+.today .row{background:var(--bg);border-radius:12px;border:0;margin-top:8px}
+.row.is-today{box-shadow:inset 3px 0 0 var(--gold)}
+.chk{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:transparent;padding:0;font-size:20px;color:#1b1404}
+.chk.on{background:var(--gold);border-color:var(--gold)}
+.row .t{font-weight:600}
+.row .d{font-size:14px;color:var(--mute)}
+.sh{font-size:14px;color:var(--gold);font-weight:600;padding:14px 12px 6px;background:var(--bg)}
+.tag{font-size:13px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.tag.miss{color:var(--miss);border-color:var(--miss)}
+.tag.now{color:var(--gold);border-color:var(--gold)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.filters button[aria-pressed=true]{background:var(--teal);color:#fff;border-color:var(--teal)}
+.more{width:100%;margin-top:10px}
+details{background:var(--panel);border-radius:12px;padding:14px 16px;margin:28px 0 40px;border:1px solid var(--line)}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+label{display:block;margin:12px 0 4px;color:var(--mute);font-size:14px}
+input[type=date],select{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.dlg{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.dlg.open{display:flex}
+.dlg>div{background:var(--panel);border-radius:16px;padding:20px;max-width:420px}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+@media(max-width:600px){h1{font-size:28px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat b{font-size:24px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <p class="ar">القرآن الكريم</p>
+  <h1>My daily recitation</h1>
+  <div class="stats">
+    <div class="stat"><b id="sDone">0</b><span>of 558 rukus read</span></div>
+    <div class="stat"><b id="sStreak">0</b><span>day streak</span></div>
+    <div class="stat"><b id="sEnd">–</b><span>finish date</span></div>
+    <div class="stat"><b id="sKhatm">0</b><span>khatm completed</span></div>
+  </div>
+  <div class="bar"><i id="bar"></i></div>
+  <p class="sync" id="sync">Loading your progress…</p>
+</div></header>
+
+<div class="wrap">
+  <div class="today">
+    <small id="tDate"></small>
+    <h2 id="tTitle">Today's rukus</h2>
+    <div id="tList"></div>
+    <button class="main" id="tBtn">Mark today's rukus as read</button>
+    <p class="status" id="tStatus"></p>
+    <textarea id="tNote" placeholder="Note for today (optional), e.g. read after Fajr"></textarea>
+  </div>
+
+  <section>
+    <h3>Ruku checklist</h3>
+    <div class="filters" id="filters">
+      <button data-f="next" aria-pressed="true">Coming up</button>
+      <button data-f="miss" aria-pressed="false">Missed</button>
+      <button data-f="done" aria-pressed="false">Read</button>
+      <button data-f="all" aria-pressed="false">All 558</button>
+    </div>
+    <div class="list" id="list"></div>
+    <button class="more" id="more" hidden>Show more</button>
+  </section>
+
+  <details>
+    <summary>Plan settings</summary>
+    <label for="per">Rukus per day</label>
+    <select id="per"><option value="1">1 ruku</option><option value="2">2 rukus</option><option value="3">3 rukus</option><option value="4">4 rukus</option><option value="5">5 rukus</option></select>
+    <label for="start">Plan start date</label>
+    <input type="date" id="start">
+    <div class="acts">
+      <button id="savePlan">Save plan</button>
+      <button id="newKhatm">Start a new khatm from today</button>
+    </div>
+    <p class="sync">The checklist follows the 558 rukus marked in the Indo-Pak mushaf. Changing rukus per day only changes the daily target and the finish date: every tick stays. Missed rukus stay open, so you can catch up later.</p>
+  </details>
+</div>
+
+<div class="dlg" id="dlg" role="dialog" aria-modal="true"><div>
+  <p id="dlgMsg"></p>
+  <div class="acts"><button id="dlgYes" class="main" style="width:auto;margin:0">Yes</button><button id="dlgNo">Cancel</button></div>
+</div></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const NAMES="Al-Fatihah,Al-Baqarah,Al-Imran,An-Nisa,Al-Ma'idah,Al-An'am,Al-A'raf,Al-Anfal,At-Tawbah,Yunus,Hud,Yusuf,Ar-Ra'd,Ibrahim,Al-Hijr,An-Nahl,Al-Isra,Al-Kahf,Maryam,Ta-Ha,Al-Anbiya,Al-Hajj,Al-Mu'minun,An-Nur,Al-Furqan,Ash-Shu'ara,An-Naml,Al-Qasas,Al-Ankabut,Ar-Rum,Luqman,As-Sajdah,Al-Ahzab,Saba,Fatir,Ya-Sin,As-Saffat,Sad,Az-Zumar,Ghafir,Fussilat,Ash-Shura,Az-Zukhruf,Ad-Dukhan,Al-Jathiyah,Al-Ahqaf,Muhammad,Al-Fath,Al-Hujurat,Qaf,Adh-Dhariyat,At-Tur,An-Najm,Al-Qamar,Ar-Rahman,Al-Waqi'ah,Al-Hadid,Al-Mujadilah,Al-Hashr,Al-Mumtahanah,As-Saff,Al-Jumu'ah,Al-Munafiqun,At-Taghabun,At-Talaq,At-Tahrim,Al-Mulk,Al-Qalam,Al-Haqqah,Al-Ma'arij,Nuh,Al-Jinn,Al-Muzzammil,Al-Muddaththir,Al-Qiyamah,Al-Insan,Al-Mursalat,An-Naba,An-Nazi'at,Abasa,At-Takwir,Al-Infitar,Al-Mutaffifin,Al-Inshiqaq,Al-Buruj,At-Tariq,Al-A'la,Al-Ghashiyah,Al-Fajr,Al-Balad,Ash-Shams,Al-Layl,Ad-Duha,Ash-Sharh,At-Tin,Al-Alaq,Al-Qadr,Al-Bayyinah,Az-Zalzalah,Al-Adiyat,Al-Qari'ah,At-Takathur,Al-Asr,Al-Humazah,Al-Fil,Quraysh,Al-Ma'un,Al-Kawthar,Al-Kafirun,An-Nasr,Al-Masad,Al-Ikhlas,Al-Falaq,An-Nas".split(",");
+const RC=[1,40,20,24,16,20,24,10,16,11,10,12,6,7,6,16,12,12,6,8,7,10,6,9,6,11,7,9,7,6,4,3,9,6,5,5,5,5,8,9,6,5,7,3,4,4,4,4,2,3,3,2,3,3,3,3,4,3,3,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1];
+const R=[];RC.forEach((c,s)=>{for(let k=1;k<=c;k++)R.push({s:s+1,k,c})});
+const TOTAL=R.length; // 558
+
+let plan={start:"2026-12-28",per:1,cycle:1,khatms:0};
+let ticks={}, notes={}, db=null, filter="next", shown=40, noteTimer=null;
+
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return d};
+const fmt=d=>d.toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"});
+const fmtY=d=>d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+const tk=i=>"c"+plan.cycle+"-r"+i;
+const nk=d=>"c"+plan.cycle+"-d"+d;
+const dayNo=()=>Math.round((parse(ymd(new Date()))-parse(plan.start))/864e5)+1;
+const dayOf=i=>Math.ceil(i/plan.per);
+const days=()=>Math.ceil(TOTAL/plan.per);
+const isDone=i=>!!ticks[tk(i)]?.done;
+const lab=i=>{const r=R[i-1];return{t:NAMES[r.s-1]+(r.c>1?" · Ruku "+r.k+" of "+r.c:""),s:"Surah "+r.s}};
+const range=d=>{const a=(d-1)*plan.per+1;const out=[];for(let i=a;i<a+plan.per&&i<=TOTAL;i++)out.push(i);return out};
+
+function cacheSave(){try{localStorage.setItem("qr-ruku",JSON.stringify({plan,ticks,notes}))}catch(e){}}
+function cacheLoad(){try{const c=JSON.parse(localStorage.getItem("qr-ruku")||"null");if(c){plan={...plan,...c.plan};ticks=c.ticks||{};notes=c.notes||{}}}catch(e){}}
+
+function rowHtml(i,dn){
+  const d=isDone(i),l=lab(i),day=dayOf(i);
+  const tag=d?"":day===dn?'<span class="tag now">Today</span>':day<dn?'<span class="tag miss">Missed</span>':"";
+  return `<div class="row${day===dn?" is-today":""}"><button class="chk${d?" on":""}" data-i="${i}" aria-pressed="${d}" aria-label="${l.t} read">${d?"✓":""}</button><div><div class="t">${l.t}</div><div class="d">${l.s} · ${fmt(addDays(plan.start,day-1))}</div></div>${tag}</div>`;
+}
+
+function render(){
+  let done=0;for(let i=1;i<=TOTAL;i++)if(isDone(i))done++;
+  const dn=dayNo(),D=days();
+  $("sDone").textContent=done;
+  $("sKhatm").textContent=plan.khatms;
+  $("sEnd").textContent=fmtY(addDays(plan.start,D-1));
+  $("bar").style.width=(done/TOTAL*100)+"%";
+  const dayDone=d=>range(d).every(isDone);
+  let s=0,n=Math.min(dn,D);if(n>=1&&!dayDone(n))n--;while(n>=1&&dayDone(n)){s++;n--}
+  $("sStreak").textContent=s;
+
+  $("tDate").textContent=fmt(new Date())+(dn>=1&&dn<=D?" · Day "+dn+" of "+D:"");
+  const active=dn>=1&&dn<=D&&done<TOTAL;
+  $("tBtn").hidden=$("tNote").hidden=!active;
+  if(done===TOTAL){$("tTitle").textContent="Khatm complete, alhamdulillah";$("tList").innerHTML='<p class="sync">You can start a new khatm in Plan settings.</p>';$("tStatus").textContent=""}
+  else if(dn<1){$("tTitle").textContent="Plan starts "+fmt(parse(plan.start));$("tList").innerHTML="";$("tStatus").textContent=""}
+  else if(dn>D){$("tTitle").textContent="Plan end date has passed";$("tList").innerHTML="";$("tStatus").textContent=(TOTAL-done)+" rukus still to catch up."}
+  else{
+    const items=range(dn);
+    $("tTitle").textContent=items.length>1?"Today's "+items.length+" rukus":"Today's ruku";
+    $("tList").innerHTML=items.map(i=>rowHtml(i,dn)).join("");
+    const all=items.every(isDone);
+    $("tBtn").textContent=all?"All read for today ✓":"Mark "+(items.length>1?"all as read":"as read");
+    $("tBtn").classList.toggle("done",all);
+    const due=Math.min(dn*plan.per,TOTAL);let late=0;for(let i=1;i<=(dn-1)*plan.per;i++)if(!isDone(i))late++;
+    $("tStatus").className="status "+(late?"behind":"ok");
+    $("tStatus").textContent=late?late+" earlier ruku"+(late>1?"s":"")+" still to catch up":"You're on track";
+    if(document.activeElement!==$("tNote"))$("tNote").value=notes[nk(dn)]?.text||"";
+  }
+
+  let ids=[];
+  for(let i=1;i<=TOTAL;i++){
+    const d=isDone(i),day=dayOf(i);
+    if(filter==="next"&&(d||day<dn))continue;
+    if(filter==="miss"&&(d||day>=dn))continue;
+    if(filter==="done"&&!d)continue;
+    ids.push(i);
+  }
+  const total=ids.length;ids=ids.slice(0,shown);
+  let html="",last=0;
+  for(const i of ids){const r=R[i-1];if(r.s!==last){html+=`<div class="sh">${r.s}. ${NAMES[r.s-1]}</div>`;last=r.s}html+=rowHtml(i,dn)}
+  $("list").innerHTML=html||'<p class="sync">Nothing here.</p>';
+  $("more").hidden=total<=shown;$("more").textContent="Show more ("+(total-shown)+" left)";
+  $("start").value=plan.start;$("per").value=String(plan.per);
+}
+
+const fail=()=>{$("sync").textContent="Couldn't save just now. It's kept on this device."};
+async function saveTick(i,v){ticks[tk(i)]={done:v,at:new Date().toISOString()};cacheSave();render();if(db)try{await db.doc("rukus/"+tk(i)).set(ticks[tk(i)])}catch(e){fail()}}
+async function saveNote(d,t){notes[nk(d)]={text:t};cacheSave();if(db)try{await db.doc("notes/"+nk(d)).set(notes[nk(d)])}catch(e){fail()}}
+async function savePlan(){cacheSave();render();if(db)try{await db.doc("plan/ruku").set(plan)}catch(e){fail()}}
+
+function ask(msg,yes){$("dlgMsg").textContent=msg;$("dlg").classList.add("open");$("dlgYes").onclick=()=>{$("dlg").classList.remove("open");yes()}}
+$("dlgNo").onclick=()=>$("dlg").classList.remove("open");
+
+document.addEventListener("click",e=>{const b=e.target.closest(".chk");if(b){const i=+b.dataset.i;saveTick(i,!isDone(i))}});
+$("tBtn").onclick=()=>{const items=range(dayNo());const all=items.every(isDone);items.forEach(i=>{if(isDone(i)===all)saveTick(i,!all)})};
+$("tNote").oninput=()=>{clearTimeout(noteTimer);const d=dayNo(),v=$("tNote").value;noteTimer=setTimeout(()=>saveNote(d,v),800)};
+$("filters").onclick=e=>{const b=e.target.closest("button");if(!b)return;filter=b.dataset.f;shown=40;for(const x of $("filters").children)x.setAttribute("aria-pressed",x===b);render()};
+$("more").onclick=()=>{shown+=60;render()};
+$("savePlan").onclick=()=>{const v=$("start").value,p=+$("per").value;if(!v)return;plan.start=v;plan.per=p;savePlan();$("sync").textContent="Plan saved: "+p+" ruku"+(p>1?"s":"")+" a day."};
+$("newKhatm").onclick=()=>ask("Start a new khatm from today? Your current ticks are kept in history and the checklist starts fresh.",()=>{let done=0;for(let i=1;i<=TOTAL;i++)if(isDone(i))done++;if(done===TOTAL)plan.khatms++;plan.cycle++;plan.start=ymd(new Date());savePlan()});
+
+cacheLoad();render();
+
+const timer=setTimeout(()=>{$("sync").textContent="Showing progress saved on this device."},10000);
+window.claude?.use?.("db").then(async d=>{
+  if(!d){clearTimeout(timer);$("sync").textContent="Saved on this device only.";return}
+  db=d;
+  const err=()=>{clearTimeout(timer);$("sync").textContent="Couldn't reach saved progress. Showing this device's copy."};
+  try{
+    db.doc("plan/ruku").onSnapshot(s=>{if(s.exists){plan={...plan,...s.data()};cacheSave();render()}},err);
+    db.collection("rukus").onSnapshot(snap=>{
+      clearTimeout(timer);const t={};snap.docs.forEach(x=>t[x.id]={...x.data()});
+      if(!snap.metadata?.fromCache||snap.docs.length){ticks=t;cacheSave();render();$("sync").textContent="Synced to your Claude account"}
+    },err);
+    db.collection("notes").onSnapshot(snap=>{const t={};snap.docs.forEach(x=>t[x.id]={...x.data()});if(!snap.metadata?.fromCache||snap.docs.length){notes=t;cacheSave();render()}},()=>{});
+  }catch(e){err()}
+});
+setInterval(()=>{if(document.activeElement!==$("tNote"))render()},60000);
+}
+</script>
+</body>
+</html>
