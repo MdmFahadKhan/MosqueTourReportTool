@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sent Ahead, Left Behind</title>
+<meta name="claude:search" content="A reusable reflection checklist with checkboxes and remarks in three sections: Sent ahead, Left behind, and three points for tonight. Entries save in the browser and a Clear all button resets them. Dark teal and gold.">
+<style>
+:root{--bg:#0b2326;--card:#11343a;--line:#23545a;--text:#eef5f3;--muted:#9fbdb9;--gold:#d9b35b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 14px 40px}
+h1{color:var(--gold);font-size:1.5rem;margin:0 0 4px}
+h2{color:var(--gold);font-size:1.1rem;margin:24px 0 2px}
+p{margin:0 0 8px;color:var(--muted)}
+.item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}
+label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--gold);margin:0}
+textarea{width:100%;margin-top:10px;min-height:56px;resize:vertical;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+input:checked + span{color:var(--muted);text-decoration:line-through}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:24px;flex-wrap:wrap}
+button{font:inherit;font-weight:600;border-radius:8px;padding:10px 18px;border:1px solid var(--gold);background:transparent;color:var(--gold);cursor:pointer}
+button.solid{background:var(--gold);color:var(--bg)}
+dialog{background:var(--card);color:var(--text);border:1px solid var(--gold);border-radius:12px;max-width:320px}
+dialog::backdrop{background:#0009}
+dialog div{display:flex;gap:10px;justify-content:flex-end}
+</style>
+</head>
+<body>
+<main>
+<h1>Sent Ahead, Left Behind</h1>
+<p>Go through one by one. Answer from your real week, not from big ideas.</p>
+<p id="nojs">Preview mode: you can read the list, but nothing is saved. Open it in a browser to keep your entries.</p>
+<form id="list">
+<h2>Sent ahead</h2>
+<p>What did I actually do that Allah saw?</p>
+<div class="item"><label><input type="checkbox" id="a1"><span>1. Did I pray on time today?</span></label><textarea id="a1-r" placeholder="Remarks" aria-label="Remarks: Did I pray on time today?"></textarea></div>
+<div class="item"><label><input type="checkbox" id="a2"><span>2. Did I help someone at work, or snap at someone?</span></label><textarea id="a2-r" placeholder="Remarks" aria-label="Remarks: Did I help someone at work, or snap at someone?"></textarea></div>
+<div class="item"><label><input type="checkbox" id="a3"><span>3. Did I give anything in charity?</span></label><textarea id="a3-r" placeholder="Remarks" aria-label="Remarks: Did I give anything in charity?"></textarea></div>
+<h2>Left behind</h2>
+<p>What keeps going without me?</p>
+<div class="item"><label><input type="checkbox" id="b1"><span>1. The volunteers I've trained, who guide visitors after me.</span></label><textarea id="b1-r" placeholder="Remarks" aria-label="Remarks: The volunteers I&#x27;ve trained, who guide visitors after me."></textarea></div>
+<div class="item"><label><input type="checkbox" id="b2"><span>2. A habit my family picked up from me.</span></label><textarea id="b2-r" placeholder="Remarks" aria-label="Remarks: A habit my family picked up from me."></textarea></div>
+<div class="item"><label><input type="checkbox" id="b3"><span>3. Something I keep putting off, like calling a relative.</span></label><textarea id="b3-r" placeholder="Remarks" aria-label="Remarks: Something I keep putting off, like calling a relative."></textarea></div>
+<h2>Your three points for tonight</h2>
+<div class="item"><label><input type="checkbox" id="c1"><span>1. One good thing I did today.</span></label><textarea id="c1-r" placeholder="Remarks" aria-label="Remarks: One good thing I did today."></textarea></div>
+<div class="item"><label><input type="checkbox" id="c2"><span>2. One thing I regret.</span></label><textarea id="c2-r" placeholder="Remarks" aria-label="Remarks: One thing I regret."></textarea></div>
+<div class="item"><label><input type="checkbox" id="c3"><span>3. One thing that will outlast me.</span></label><textarea id="c3-r" placeholder="Remarks" aria-label="Remarks: One thing that will outlast me."></textarea></div>
+<div class="bar"><p id="count" aria-live="polite"></p><button type="reset" id="clear">Clear all</button></div>
+</form>
+<dialog id="ask">
+  <p>Clear all ticks and remarks?</p>
+  <div><button type="button" id="no">Cancel</button><button type="button" class="solid" id="yes">Clear all</button></div>
+</dialog>
+</main>
+<script>
+// Edit the text in the HTML above. Keep each id unchanged so saved answers stay on the right item.
+const KEY = "sentAheadLeftBehind.v1";
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+
+const $ = id => document.getElementById(id);
+const boxes = [...document.querySelectorAll("input[type=checkbox]")];
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function updateCount(){
+  $("count").textContent = boxes.filter(b => b.checked).length + " of " + boxes.length + " done";
+}
+function show(){
+  boxes.forEach(box => {
+    const v = state[box.id] || {};
+    box.checked = !!v.done;
+    $(box.id + "-r").value = v.remarks || "";
+  });
+  updateCount();
+}
+$("list").addEventListener("input", e => {
+  const id = e.target.id.replace("-r", "");
+  state[id] = {done:$(id).checked, remarks:$(id + "-r").value};
+  save(); updateCount();
+});
+$("list").addEventListener("submit", e => e.preventDefault());
+$("clear").onclick = e => { e.preventDefault(); $("ask").showModal(); };
+$("no").onclick = () => $("ask").close();
+$("yes").onclick = () => { state = {}; save(); show(); $("ask").close(); };
+$("nojs").remove();
+show();
+</script>
+</body>
+</html>
